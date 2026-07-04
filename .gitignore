@@ -1,0 +1,25 @@
+# Dependencies
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+
+# Python
+backend/__pycache__/
+*.pyc
+*.pyo
+backend/.venv/
+
+# Environment
+backend/.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build
+*.apk
+*.aab
