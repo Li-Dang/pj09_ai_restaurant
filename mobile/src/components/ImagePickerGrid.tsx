@@ -45,9 +45,10 @@ export function ImagePickerGrid({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>
-        上传图片 <Text style={styles.hint}>({images.length}/9)</Text>
-      </Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>上传图片</Text>
+        <Text style={styles.hint}>{images.length}/9</Text>
+      </View>
       <View style={styles.grid}>
         {images.map((asset, index) => (
           <View key={index} style={styles.imageWrapper}>
@@ -92,16 +93,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: GRID_PADDING,
     paddingTop: 16,
   },
-  title: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#333",
+  titleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 12,
   },
+  title: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#2C2520",
+  },
   hint: {
-    fontSize: 13,
-    color: "#999",
-    fontWeight: "400",
+    fontSize: 12,
+    color: "#FF6B35",
+    fontWeight: "800",
+    backgroundColor: "#FFF1EA",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   grid: {
     flexDirection: "row",
@@ -111,9 +121,10 @@ const styles = StyleSheet.create({
   imageWrapper: {
     width: IMAGE_SIZE,
     height: IMAGE_SIZE,
-    borderRadius: 8,
+    borderRadius: 16,
     overflow: "hidden",
     position: "relative",
+    backgroundColor: "#FFFFFF",
   },
   image: {
     width: "100%",
@@ -122,12 +133,12 @@ const styles = StyleSheet.create({
   },
   removeBtn: {
     position: "absolute",
-    top: 4,
-    right: 4,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: "rgba(0,0,0,0.6)",
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "rgba(30,27,24,0.78)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -139,21 +150,22 @@ const styles = StyleSheet.create({
   addButton: {
     width: IMAGE_SIZE,
     height: IMAGE_SIZE,
-    borderRadius: 8,
+    borderRadius: 16,
     borderWidth: 2,
-    borderColor: "#E0E0E0",
+    borderColor: "#EBDDD0",
     borderStyle: "dashed",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FAFAFA",
+    backgroundColor: "#FFFDFB",
   },
   addIcon: {
     fontSize: 28,
-    color: "#999",
+    color: "#FF6B35",
     marginBottom: 4,
   },
   addLabel: {
     fontSize: 12,
-    color: "#999",
+    color: "#8A8078",
+    fontWeight: "800",
   },
 });

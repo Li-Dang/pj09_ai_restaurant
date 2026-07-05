@@ -34,7 +34,8 @@
     },
     "plugins": [
       "expo-image-picker",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-video"
     ],
     "extra": {
       "eas": {

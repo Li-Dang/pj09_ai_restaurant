@@ -7,16 +7,16 @@ FastAPI + LangGraph Agent
 import os
 from contextlib import asynccontextmanager
 
+# 加载环境变量必须早于 app.services.providers 导入
+from dotenv import load_dotenv
+
+load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), ".env"))
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router
 from app.agent.graph import agent_graph
-
-# 加载环境变量
-from dotenv import load_dotenv
-
-load_dotenv()
 
 
 @asynccontextmanager

@@ -4,10 +4,12 @@ API路由定义 - 全部AI服务支持双Provider（阿里云百炼 + 火山引�
 import os
 import uuid
 import tempfile
+import subprocess
 from typing import List
+from urllib.parse import unquote
 
 from fastapi import APIRouter, UploadFile, File, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse
 
 from app.models.schemas import (
     GenerateRequest,
@@ -26,7 +28,9 @@ from app.services.providers import DASHSCOPE_API_KEY, ARK_API_KEY, MEDIAKIT_API_
 router = APIRouter()
 
 UPLOAD_DIR = os.path.join(tempfile.gettempdir(), "shopkeeper_uploads")
+VIDEO_DIR = os.path.join(tempfile.gettempdir(), "shopkeeper_videos")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+os.makedirs(VIDEO_DIR, exist_ok=True)
 
 
 def _provider_status(key_a: str, key_b: str) -> str:
@@ -94,6 +98,89 @@ async def upload_images(files: List[UploadFile] = File(...)):
         urls.append(f"file://{filepath}")
 
     return {"urls": urls, "count": len(urls)}
+
+
+def _resolve_uploaded_file_uri(uri: str) -> str:
+    if not uri.startswith("file://"):
+        raise HTTPException(status_code=400, detail="视频生成仅支持已上传图片")
+
+    path = unquote(uri.replace("file://", "", 1))
+    path = os.path.abspath(path)
+    upload_root = os.path.abspath(UPLOAD_DIR)
+
+    if not path.startswith(upload_root) or not os.path.exists(path):
+        raise HTTPException(status_code=400, detail="图片文件不存在或路径非法")
+
+    return path
+
+
+@router.post("/api/local-video")
+async def create_local_video(request: dict):
+    """本地调试视频生成：使用电脑端FFmpeg把上传图片合成为可预览mp4"""
+    image_uris = request.get("imageUris", [])
+    if not image_uris:
+        raise HTTPException(status_code=400, detail="至少需要1张图片生成视频")
+    if len(image_uris) > 9:
+        raise HTTPException(status_code=400, detail="最多支持9张图片")
+
+    image_paths = [_resolve_uploaded_file_uri(uri) for uri in image_uris]
+    task_id = uuid.uuid4().hex
+    list_path = os.path.join(VIDEO_DIR, f"{task_id}.txt")
+    output_path = os.path.join(VIDEO_DIR, f"{task_id}.mp4")
+
+    with open(list_path, "w", encoding="utf-8") as f:
+        for path in image_paths:
+            safe_path = path.replace("\\", "/").replace("'", "'\\''")
+            f.write(f"file '{safe_path}'\n")
+            f.write("duration 3\n")
+        safe_last = image_paths[-1].replace("\\", "/").replace("'", "'\\''")
+        f.write(f"file '{safe_last}'\n")
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        list_path,
+        "-vf",
+        "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p",
+        "-r",
+        "30",
+        "-movflags",
+        "+faststart",
+        output_path,
+    ]
+
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=60)
+    except FileNotFoundError:
+        raise HTTPException(status_code=500, detail="未找到FFmpeg，请检查电脑环境")
+    except subprocess.CalledProcessError as e:
+        detail = e.stderr[-500:] if e.stderr else "FFmpeg生成失败"
+        raise HTTPException(status_code=500, detail=detail)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=500, detail="视频生成超时")
+
+    return {
+        "taskId": task_id,
+        "videoUrl": f"/api/videos/{task_id}.mp4",
+        "duration": len(image_paths) * 3,
+    }
+
+
+@router.get("/api/videos/{filename}")
+async def get_video_file(filename: str):
+    if not filename.endswith(".mp4") or "/" in filename or "\\" in filename:
+        raise HTTPException(status_code=400, detail="非法视频文件名")
+
+    path = os.path.join(VIDEO_DIR, filename)
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="视频不存在")
+
+    return FileResponse(path, media_type="video/mp4", filename=filename)
 
 
 @router.get("/api/scenes")

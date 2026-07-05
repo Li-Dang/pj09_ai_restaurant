@@ -153,17 +153,17 @@ def build_graph() -> StateGraph:
     workflow = StateGraph(AgentState)
 
     # 添加节点
-    workflow.add_node("vision_analysis", node_vision_analysis)
-    workflow.add_node("copy_generation", node_copy_generation)
-    workflow.add_node("image_enhancement", node_image_enhancement)
-    workflow.add_node("task_dispatch", node_task_dispatch)
+    workflow.add_node("run_vision_analysis", node_vision_analysis)
+    workflow.add_node("run_copy_generation", node_copy_generation)
+    workflow.add_node("run_image_enhancement", node_image_enhancement)
+    workflow.add_node("run_task_dispatch", node_task_dispatch)
 
     # 定义边（执行顺序）
-    workflow.set_entry_point("vision_analysis")
-    workflow.add_edge("vision_analysis", "copy_generation")
-    workflow.add_edge("copy_generation", "image_enhancement")
-    workflow.add_edge("image_enhancement", "task_dispatch")
-    workflow.add_edge("task_dispatch", END)
+    workflow.set_entry_point("run_vision_analysis")
+    workflow.add_edge("run_vision_analysis", "run_copy_generation")
+    workflow.add_edge("run_copy_generation", "run_image_enhancement")
+    workflow.add_edge("run_image_enhancement", "run_task_dispatch")
+    workflow.add_edge("run_task_dispatch", END)
 
     # 编译（带内存checkpoint）
     memory = MemorySaver()

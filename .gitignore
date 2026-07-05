@@ -23,3 +23,5 @@ Thumbs.db
 # Build
 *.apk
 *.aab
+tools/*.zip
+tmp_video_probe.jpg

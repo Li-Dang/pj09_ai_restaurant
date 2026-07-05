@@ -1,0 +1,157 @@
+店长AI助手 - USB真机调试步骤
+
+适用场景：
+电脑和手机不在同一个网络，或者 LAN / tunnel 连接不稳定时，用 USB + adb reverse 让手机访问电脑上的 Expo 和后端。
+
+
+一、准备工作
+
+1. 手机安装 Expo Go。
+2. 手机打开开发者选项和 USB 调试。
+3. 用 USB 连接手机和电脑。
+4. 电脑能使用 adb 命令。
+5. 在手机上弹出 USB 调试授权时，点击允许。
+
+
+二、启动后端
+
+打开一个 PowerShell 窗口：
+
+cd C:\Users\Li\Desktop\pj09codex\pj09\backend
+python -m uvicorn main:app --host 0.0.0.0 --port 8002
+
+验证后端是否正常：
+
+Invoke-RestMethod http://127.0.0.1:8002/health
+
+看到 status 为 ok 就可以。
+
+说明：
+当前手机 App 代码里 API_BASE_URL 是 http://localhost:8000。
+手机里的 localhost 指的是手机自己，不是电脑。
+所以后面会用 adb reverse 把手机的 8000 转发到电脑后端的 8002。
+
+
+三、启动 Expo Metro
+
+再打开一个 PowerShell 窗口：
+
+cd C:\Users\Li\Desktop\pj09codex\pj09\mobile
+npx expo start --host lan --port 8081
+
+验证 Metro 是否正常：
+
+Invoke-RestMethod http://127.0.0.1:8081/status
+
+看到 packager-status:running 就可以。
+
+说明：
+用 --host lan 是为了让 Metro 监听 IPv4。之前如果只监听 ::1，adb reverse 可能连不上。
+
+
+四、设置 USB 端口转发
+
+再打开一个 PowerShell 窗口，进入项目根目录：
+
+cd C:\Users\Li\Desktop\pj09codex\pj09
+
+确认手机已连接：
+
+adb devices
+
+正常会看到类似：
+
+QMFDU20630008936    device
+
+设置端口转发：
+
+adb reverse tcp:8081 tcp:8081
+adb reverse tcp:8000 tcp:8002
+adb reverse tcp:8001 tcp:8002
+
+查看转发是否成功：
+
+adb reverse --list
+
+正常会看到类似：
+
+UsbFfs tcp:8081 tcp:8081
+UsbFfs tcp:8000 tcp:8002
+UsbFfs tcp:8001 tcp:8002
+
+
+五、打开手机 Expo Go 项目
+
+执行：
+
+adb shell am force-stop host.exp.exponent
+adb shell am start -a android.intent.action.VIEW -d "exp://127.0.0.1:8081"
+
+手机会自动打开 Expo Go 并加载项目。
+
+如果没有自动打开，可以手动打开 Expo Go，然后输入或扫码对应的 exp://127.0.0.1:8081。
+
+
+六、常见问题
+
+1. adb devices 看不到 device
+
+检查：
+- USB 调试是否打开
+- 手机是否弹出授权确认
+- USB 线是否支持数据传输
+- 重新插拔 USB
+
+2. 手机 Expo 打不开项目
+
+检查：
+
+Invoke-RestMethod http://127.0.0.1:8081/status
+adb reverse --list
+
+如果 Metro 没有运行，重新执行：
+
+cd C:\Users\Li\Desktop\pj09codex\pj09\mobile
+npx expo start --host lan --port 8081
+
+3. App 能打开，但接口失败
+
+检查后端：
+
+Invoke-RestMethod http://127.0.0.1:8002/health
+
+检查 USB reverse 是否包含：
+
+tcp:8000 tcp:8002
+
+因为手机 App 请求的是 http://localhost:8000，必须转发到电脑后端端口。
+
+4. 修改代码后手机没更新
+
+可以重新执行：
+
+adb shell am force-stop host.exp.exponent
+adb shell am start -a android.intent.action.VIEW -d "exp://127.0.0.1:8081"
+
+也可以在 Expo Go 里手动 Reload。
+
+5. 端口 8000 或 8001 被占用
+
+推荐继续用电脑后端端口 8002，然后保持：
+
+adb reverse tcp:8000 tcp:8002
+
+不要直接让手机连电脑的 8000，除非确认 8000 上运行的是当前 backend/.env 配置正确的后端。
+
+
+七、断开 USB 或结束调试
+
+可以直接拔掉 USB，adb reverse 会随连接断开而失效。
+
+如果想手动清理：
+
+adb reverse --remove-all
+adb shell am force-stop host.exp.exponent
+
+电脑上后端和 Expo Metro 可以按 Ctrl+C 关闭。
+

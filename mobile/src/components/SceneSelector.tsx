@@ -21,7 +21,10 @@ interface Props {
 export function SceneSelector({ selected, onSelect, disabled }: Props) {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>选择营销场景</Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>选择营销场景</Text>
+        <Text style={styles.caption}>决定文案语气</Text>
+      </View>
       <View style={styles.row}>
         {SCENES.map((scene) => (
           <TouchableOpacity
@@ -60,11 +63,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
   },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
   title: {
     fontSize: 16,
-    fontWeight: "600",
-    color: "#333",
-    marginBottom: 12,
+    fontWeight: "800",
+    color: "#2C2520",
+  },
+  caption: {
+    fontSize: 12,
+    color: "#9A8D82",
+    fontWeight: "700",
   },
   row: {
     flexDirection: "row",
@@ -72,16 +85,16 @@ const styles = StyleSheet.create({
   },
   button: {
     width: BUTTON_WIDTH,
-    height: 72,
-    borderRadius: 12,
-    borderWidth: 2,
+    height: 82,
+    borderRadius: 18,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    elevation: 3,
   },
   icon: {
     fontSize: 24,

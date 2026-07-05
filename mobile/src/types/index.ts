@@ -70,6 +70,12 @@ export interface GenerateResponse {
   isFallback: boolean;
 }
 
+export interface LocalVideoResponse {
+  taskId: string;
+  videoUrl: string;
+  duration: number;
+}
+
 // 应用状态
 export interface AppState {
   currentScene: SceneType;

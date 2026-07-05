@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import {
-  View, Text, Image, TouchableOpacity, StyleSheet, Alert,
-  Dimensions, ActivityIndicator,
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ActivityIndicator,
 } from "react-native";
+import { VideoView, useVideoPlayer } from "expo-video";
 import { saveToGallery } from "../utils/gallery";
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 interface Props {
   videoUri: string;
@@ -15,29 +17,58 @@ interface Props {
 
 export function VideoPreview({ videoUri, onClose, onRegenerate }: Props) {
   const [isSaving, setIsSaving] = useState(false);
+  const player = useVideoPlayer({ uri: videoUri }, (videoPlayer) => {
+    videoPlayer.loop = true;
+    videoPlayer.play();
+  });
 
   const handleSave = async () => {
     setIsSaving(true);
-    try { await saveToGallery(videoUri); }
-    finally { setIsSaving(false); }
+    try {
+      await saveToGallery(videoUri);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
     <View style={styles.container}>
-      <View style={styles.videoContainer}>
-        <Text style={styles.playIcon}>🎬</Text>
-        <Text style={styles.videoLabel}>视频已生成</Text>
-        <Text style={styles.videoHint}>保存到相册后即可播放</Text>
+      <View style={styles.previewHeader}>
+        <Text style={styles.title}>视频预览</Text>
+        <TouchableOpacity style={styles.closeChip} onPress={onClose}>
+          <Text style={styles.closeText}>关闭</Text>
+        </TouchableOpacity>
       </View>
+
+      <View style={styles.videoFrame}>
+        <VideoView
+          style={styles.video}
+          player={player}
+          fullscreenOptions={{ enable: true }}
+          allowsPictureInPicture
+          nativeControls
+        />
+      </View>
+
       <View style={styles.actions}>
-        <TouchableOpacity style={[styles.btn, styles.saveBtn]} onPress={handleSave} disabled={isSaving} activeOpacity={0.7}>
-          {isSaving ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={styles.btnText}>💾 保存到相册</Text>}
+        <TouchableOpacity
+          style={[styles.btn, styles.saveBtn]}
+          onPress={handleSave}
+          disabled={isSaving}
+          activeOpacity={0.75}
+        >
+          {isSaving ? (
+            <ActivityIndicator color="#FFF" size="small" />
+          ) : (
+            <Text style={styles.btnText}>保存到相册</Text>
+          )}
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, styles.regenBtn]} onPress={onRegenerate} activeOpacity={0.7}>
-          <Text style={styles.regenBtnText}>🔄 重新生成</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, styles.closeBtn]} onPress={onClose} activeOpacity={0.7}>
-          <Text style={styles.closeBtnText}>✕ 关闭</Text>
+        <TouchableOpacity
+          style={[styles.btn, styles.regenBtn]}
+          onPress={onRegenerate}
+          activeOpacity={0.75}
+        >
+          <Text style={styles.regenBtnText}>重新生成</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -45,17 +76,73 @@ export function VideoPreview({ videoUri, onClose, onRegenerate }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { ...StyleSheet.absoluteFill, backgroundColor: "#000", zIndex: 2000 },
-  videoContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
-  playIcon: { fontSize: 64, marginBottom: 16 },
-  videoLabel: { fontSize: 20, fontWeight: "700", color: "#FFF", marginBottom: 8 },
-  videoHint: { fontSize: 14, color: "#999" },
-  actions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 12, padding: 20, paddingBottom: 40 },
-  btn: { paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12, alignItems: "center", minWidth: 140 },
-  saveBtn: { backgroundColor: "#FF6B35" },
-  btnText: { color: "#FFF", fontSize: 16, fontWeight: "700" },
-  regenBtn: { backgroundColor: "#2D2D2D" },
-  regenBtnText: { color: "#AAA", fontSize: 14 },
-  closeBtn: { backgroundColor: "transparent", minWidth: 80 },
-  closeBtnText: { color: "#666", fontSize: 14 },
+  container: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "#0F0E0D",
+    zIndex: 2000,
+    paddingHorizontal: 18,
+    paddingTop: 54,
+    paddingBottom: 34,
+  },
+  previewHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 18,
+  },
+  title: {
+    color: "#FFFFFF",
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  closeChip: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  closeText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  videoFrame: {
+    flex: 1,
+    borderRadius: 24,
+    overflow: "hidden",
+    backgroundColor: "#000000",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+  },
+  video: {
+    width: "100%",
+    height: "100%",
+  },
+  actions: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 18,
+  },
+  btn: {
+    flex: 1,
+    paddingVertical: 15,
+    borderRadius: 16,
+    alignItems: "center",
+  },
+  saveBtn: {
+    backgroundColor: "#FF6B35",
+  },
+  btnText: {
+    color: "#FFF",
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  regenBtn: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+  regenBtnText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "800",
+  },
 });

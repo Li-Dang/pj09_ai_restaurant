@@ -5,21 +5,22 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   Alert,
   TextInput,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { SceneType, ImageAsset, GenerateResponse, VideoTask } from "../types";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { SceneType, ImageAsset, GenerateResponse } from "../types";
 import { SceneSelector } from "../components/SceneSelector";
 import { ImagePickerGrid } from "../components/ImagePickerGrid";
 import { LoadingOverlay } from "../components/LoadingOverlay";
 import { ResultCard } from "../components/ResultCard";
 import { VideoPreview } from "../components/VideoPreview";
 import { SettingsModal } from "../components/SettingsModal";
+import { VideoActionCard } from "../components/VideoActionCard";
 import { apiService } from "../services/api";
-import { synthesizeVideoSimulated, cleanupCache } from "../utils/ffmpeg";
+import { cleanupCache } from "../utils/ffmpeg";
 import { saveToGallery } from "../utils/gallery";
 
 export function HomeScreen() {
@@ -31,6 +32,7 @@ export function HomeScreen() {
   const [result, setResult] = useState<GenerateResponse | null>(null);
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
   const [videoUri, setVideoUri] = useState<string | null>(null);
+  const [showVideoPreview, setShowVideoPreview] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
   const loadingInterval = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -58,6 +60,9 @@ export function HomeScreen() {
     }
 
     setIsLoading(true);
+    setVideoUri(null);
+    setShowVideoPreview(false);
+    setIsGeneratingVideo(false);
     startLoadingAnimation();
 
     try {
@@ -86,42 +91,37 @@ export function HomeScreen() {
     if (!result) return;
 
     setIsGeneratingVideo(true);
-    const task: VideoTask = {
-      id: `task_${Date.now()}`,
-      sceneType: scene,
-      images: result.enhancedImages,
-      copy: result.copy,
-      bgmUri: "bgm_food_light",
-      status: "processing",
-      progress: 0,
-    };
-
     try {
-      const outputPath = await synthesizeVideoSimulated(task);
-      task.status = "completed";
-      task.outputUri = outputPath;
-      setVideoUri(outputPath);
-      Alert.alert("视频生成完成", "是否保存到相册？", [
-        { text: "稍后", style: "cancel" },
-        {
-          text: "保存",
-          onPress: async () => {
-            if (outputPath) await saveToGallery(outputPath);
-          },
-        },
-      ]);
+      const uploadedUris = await apiService.uploadImages(
+        images.map((img) => ({
+          uri: img.uri,
+          fileName: img.fileName || `photo_${Date.now()}.jpg`,
+        }))
+      );
+      const videoResult = await apiService.generateLocalVideo(uploadedUris);
+      setVideoUri(videoResult.videoUrl);
+      setShowVideoPreview(true);
     } catch (error) {
-      task.status = "failed";
-      Alert.alert("生成失败", "视频合成失败，请重试");
+      console.log("视频生成失败:", error);
+      Alert.alert("生成失败", "视频生成失败，请检查后端和FFmpeg后重试");
     } finally {
       setIsGeneratingVideo(false);
     }
-  }, [result, scene]);
+  }, [images, result]);
+
+  const handleSaveVideo = useCallback(async () => {
+    if (!videoUri) {
+      Alert.alert("暂无视频", "请先生成视频后再保存");
+      return;
+    }
+    await saveToGallery(videoUri);
+  }, [videoUri]);
 
   const handleReset = useCallback(async () => {
     await cleanupCache();
     setResult(null);
     setVideoUri(null);
+    setShowVideoPreview(false);
     setImages([]);
     setVoiceNote("");
   }, []);
@@ -137,7 +137,6 @@ export function HomeScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Header */}
           <View style={styles.header}>
             <TouchableOpacity
               style={styles.settingsBtn}
@@ -146,7 +145,9 @@ export function HomeScreen() {
               <Text style={styles.settingsIcon}>⚙️</Text>
             </TouchableOpacity>
             <Text style={styles.headerTitle}>店长AI助手</Text>
-            <Text style={styles.headerSubtitle}>Pro版Demo</Text>
+            <Text style={styles.headerSubtitle}>
+              拍张菜品图，一键生成短视频和全平台文案
+            </Text>
           </View>
 
           {/* 场景选择 */}
@@ -168,7 +169,7 @@ export function HomeScreen() {
             <Text style={styles.voiceTitle}>💬 补充说明（选填）</Text>
             <TextInput
               style={styles.voiceInput}
-              placeholder='例如："要辣一点的感觉"、"突出新鲜现做"'
+              placeholder="突出新鲜现做"
               placeholderTextColor="#CCC"
               value={voiceNote}
               onChangeText={setVoiceNote}
@@ -199,8 +200,14 @@ export function HomeScreen() {
               <ResultCard
                 copy={result.copy}
                 images={result.enhancedImages}
-                onGenerateVideo={handleGenerateVideo}
-                isGeneratingVideo={isGeneratingVideo}
+              />
+
+              <VideoActionCard
+                videoUri={videoUri}
+                isGenerating={isGeneratingVideo}
+                onGenerate={handleGenerateVideo}
+                onPreview={() => setShowVideoPreview(true)}
+                onSave={handleSaveVideo}
               />
 
               {/* 重置按钮 */}
@@ -219,10 +226,10 @@ export function HomeScreen() {
         <LoadingOverlay visible={isLoading} currentStep={loadingStep} />
 
         {/* 视频预览 */}
-        {videoUri && (
+        {videoUri && showVideoPreview && (
           <VideoPreview
             videoUri={videoUri}
-            onClose={() => setVideoUri(null)}
+            onClose={() => setShowVideoPreview(false)}
             onRegenerate={handleGenerateVideo}
           />
         )}
@@ -290,7 +297,7 @@ function generateFallbackContent(
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#F8F9FA",
+    backgroundColor: "#FBF6F0",
   },
   flex: {
     flex: 1,
@@ -299,39 +306,46 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 44,
   },
   header: {
-    paddingTop: 16,
+    paddingTop: 42,
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 18,
     alignItems: "center",
   },
   settingsBtn: {
     position: "absolute",
     right: 16,
-    top: 20,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#F0F0F0",
+    top: 40,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
   },
   settingsIcon: {
     fontSize: 18,
   },
   headerTitle: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: "#1A1A1A",
-    letterSpacing: 1,
+    fontSize: 34,
+    fontWeight: "900",
+    color: "#1E1B18",
+    letterSpacing: 0,
   },
   headerSubtitle: {
-    fontSize: 13,
-    color: "#FF6B35",
+    fontSize: 14,
+    color: "#7C6F66",
     fontWeight: "600",
-    marginTop: 2,
+    marginTop: 8,
+    lineHeight: 20,
+    textAlign: "center",
   },
   voiceSection: {
     paddingHorizontal: 16,
@@ -339,27 +353,32 @@ const styles = StyleSheet.create({
   },
   voiceTitle: {
     fontSize: 14,
-    fontWeight: "600",
-    color: "#333",
+    fontWeight: "800",
+    color: "#2C2520",
     marginBottom: 8,
   },
   voiceInput: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E8E8E8",
-    padding: 12,
-    fontSize: 14,
-    color: "#333",
-    minHeight: 60,
+    borderColor: "#EFE4DA",
+    padding: 14,
+    fontSize: 15,
+    color: "#2C2520",
+    minHeight: 68,
     textAlignVertical: "top",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
   },
   generateBtn: {
     marginHorizontal: 16,
     marginTop: 24,
     backgroundColor: "#FF6B35",
-    paddingVertical: 16,
-    borderRadius: 14,
+    paddingVertical: 17,
+    borderRadius: 18,
     alignItems: "center",
     shadowColor: "#FF6B35",
     shadowOffset: { width: 0, height: 4 },
@@ -368,7 +387,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   generateBtnDisabled: {
-    backgroundColor: "#CCC",
+    backgroundColor: "#D6CDC5",
     shadowOpacity: 0,
   },
   generateBtnText: {
@@ -383,7 +402,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   resetText: {
-    color: "#999",
+    color: "#8A8078",
     fontSize: 14,
+    fontWeight: "700",
   },
 });
